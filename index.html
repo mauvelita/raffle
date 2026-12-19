@@ -36,39 +36,71 @@
       position: relative;
       width: min(100vw, calc(100dvh * 1080 / 1350));
       aspect-ratio: 1080 / 1350;
-      background: #3a070c url("stage.jpg") center / 100% 100% no-repeat;
+      background: #3a070c url("3.png") center / 100% 100% no-repeat;
       overflow: hidden;
     }
 
     .reel {
       position: absolute;
-      left: 16%;
-      right: 16%;
-      top: 26%;
-      height: 24%;
+      left: 18%;
+      right: 18%;
+      top: 22.5%;
+      height: 30%;
       display: grid;
       place-items: center;
       text-align: center;
       pointer-events: none;
     }
 
-    .name {
+    .name,
+    .order {
       margin: 0;
       max-width: 100%;
-      font-family: var(--display);
-      font-weight: 600;
-      font-size: clamp(1.55rem, 6.4vw, 2.7rem);
-      line-height: 1.05;
-      letter-spacing: .02em;
       color: var(--ivory);
       text-shadow: 0 2px 18px rgba(0,0,0,.55);
+    }
+
+    .name {
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: clamp(1.45rem, 5.8vw, 2.4rem);
+      line-height: 1.05;
+      letter-spacing: .02em;
       min-height: 1.2em;
     }
 
     .name.spinning { opacity: .88; }
-    .name.winner {
-      font-size: clamp(1.8rem, 7.2vw, 3.1rem);
-      animation: rise .55s ease;
+
+    .order {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      gap: .35rem;
+      width: 100%;
+    }
+
+    .order li {
+      display: grid;
+      grid-template-columns: 1.5rem 1fr;
+      align-items: baseline;
+      gap: .45rem;
+      text-align: left;
+      animation: rise .45s ease;
+    }
+
+    .order .place {
+      font-family: var(--sans);
+      font-size: .78rem;
+      letter-spacing: .08em;
+      color: #f0dfb4;
+      font-variant-numeric: lining-nums;
+    }
+
+    .order .who {
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: clamp(1.05rem, 4.2vw, 1.7rem);
+      line-height: 1.08;
     }
 
     .hint {
@@ -116,8 +148,8 @@
       opacity: .7;
     }
 
-    .again[hidden],
-    #pick[hidden] { display: none; }
+    #pick[hidden],
+    #again[hidden] { display: none; }
 
     @keyframes rise {
       from { opacity: 0; transform: translateY(8px); }
@@ -125,7 +157,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .name.winner { animation: none; }
+      .order li { animation: none; }
     }
   </style>
 </head>
@@ -134,11 +166,12 @@
     <div class="reel">
       <div>
         <p class="name" id="name" aria-live="polite"></p>
+        <ol class="order" id="order" hidden></ol>
         <p class="hint" id="hint">The curtain is waiting</p>
       </div>
     </div>
     <div class="controls">
-      <button type="button" id="pick">Pick a name</button>
+      <button type="button" id="pick">Draw three</button>
       <button type="button" id="again" hidden>Draw again</button>
     </div>
   </main>
@@ -155,6 +188,7 @@
     ];
 
     const nameEl = document.getElementById("name");
+    const orderEl = document.getElementById("order");
     const hintEl = document.getElementById("hint");
     const pickBtn = document.getElementById("pick");
     const againBtn = document.getElementById("again");
@@ -172,8 +206,25 @@
       return value % length;
     }
 
+    function shuffle(list) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = randomIndex(i + 1);
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
     function wait(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function showOrder(picked) {
+      orderEl.innerHTML = picked.map((person, index) =>
+        `<li><span class="place">${index + 1}.</span><span class="who">${person}</span></li>`
+      ).join("");
+      orderEl.hidden = false;
+      nameEl.hidden = true;
     }
 
     async function draw() {
@@ -181,23 +232,29 @@
       drawing = true;
       pickBtn.disabled = true;
       againBtn.disabled = true;
-      nameEl.classList.remove("winner");
+      orderEl.hidden = true;
+      orderEl.innerHTML = "";
+      nameEl.hidden = false;
       nameEl.classList.add("spinning");
       hintEl.textContent = "Drawing";
 
-      const winner = names[randomIndex(names.length)];
+      const picked = shuffle(names).slice(0, 3);
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const steps = reduceMotion ? 1 : 22;
 
-      for (let i = 0; i < steps; i += 1) {
-        nameEl.textContent = names[randomIndex(names.length)];
-        await wait(reduceMotion ? 0 : 55 + i * 12);
+      for (let slot = 0; slot < picked.length; slot += 1) {
+        const steps = reduceMotion ? 1 : 14;
+        for (let i = 0; i < steps; i += 1) {
+          nameEl.textContent = names[randomIndex(names.length)];
+          await wait(reduceMotion ? 0 : 50 + i * 10);
+        }
+        nameEl.textContent = picked[slot];
+        hintEl.textContent = `Place ${slot + 1}`;
+        await wait(reduceMotion ? 0 : 420);
       }
 
-      nameEl.textContent = winner;
       nameEl.classList.remove("spinning");
-      nameEl.classList.add("winner");
-      hintEl.textContent = "Tonight's star";
+      showOrder(picked);
+      hintEl.textContent = "Tonight's order";
       pickBtn.hidden = true;
       againBtn.hidden = false;
       drawing = false;
