@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>The Naughty Cam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --curtain: #31060a;
+      --ivory: #f6efe4;
+      --gold: #d4bc86;
+      --display: "Cormorant Garamond", Georgia, serif;
+      --sans: "Outfit", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--curtain);
+      color: var(--ivory);
+      font-family: var(--sans);
+    }
+
+    body {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100vw, calc(100dvh * 1080 / 1350));
+      aspect-ratio: 1080 / 1350;
+      background: #3a070c url("stage.jpg") center / 100% 100% no-repeat;
+      overflow: hidden;
+    }
+
+    .reel {
+      position: absolute;
+      left: 16%;
+      right: 16%;
+      top: 26%;
+      height: 24%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .name {
+      margin: 0;
+      max-width: 100%;
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: clamp(1.55rem, 6.4vw, 2.7rem);
+      line-height: 1.05;
+      letter-spacing: .02em;
+      color: var(--ivory);
+      text-shadow: 0 2px 18px rgba(0,0,0,.55);
+      min-height: 1.2em;
+    }
+
+    .name.spinning { opacity: .88; }
+    .name.winner {
+      font-size: clamp(1.8rem, 7.2vw, 3.1rem);
+      animation: rise .55s ease;
+    }
+
+    .hint {
+      margin: .55rem 0 0;
+      font-size: .62rem;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      color: rgba(246,239,228,.72);
+    }
+
+    .controls {
+      position: absolute;
+      left: 50%;
+      top: 61.2%;
+      transform: translateX(-50%);
+      display: grid;
+      justify-items: center;
+      gap: .45rem;
+      width: min(72%, 16.5rem);
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(212,188,134,.72);
+      background: rgba(49,6,10,.42);
+      color: var(--ivory);
+      font-family: var(--sans);
+      font-size: .68rem;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      padding: .72rem 1.15rem;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    button:hover:not(:disabled),
+    button:focus-visible {
+      border-color: var(--gold);
+      background: rgba(49,6,10,.62);
+      outline: none;
+    }
+
+    button:disabled {
+      cursor: default;
+      opacity: .7;
+    }
+
+    .again[hidden],
+    #pick[hidden] { display: none; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .name.winner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" aria-label="The Naughty Cam name picker">
+    <div class="reel">
+      <div>
+        <p class="name" id="name" aria-live="polite"></p>
+        <p class="hint" id="hint">The curtain is waiting</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" id="pick">Pick a name</button>
+      <button type="button" id="again" hidden>Draw again</button>
+    </div>
+  </main>
+
+  <script>
+    const names = [
+      "Yoon Mia",
+      "Frederik Hart",
+      "Dr. Théoden and Mireille",
+      "Felipe",
+      "Helios",
+      "Yurina",
+      "Marilyn"
+    ];
+
+    const nameEl = document.getElementById("name");
+    const hintEl = document.getElementById("hint");
+    const pickBtn = document.getElementById("pick");
+    const againBtn = document.getElementById("again");
+    let drawing = false;
+
+    function randomIndex(length) {
+      const max = 0x100000000;
+      const limit = max - (max % length);
+      const buf = new Uint32Array(1);
+      let value;
+      do {
+        crypto.getRandomValues(buf);
+        value = buf[0];
+      } while (value >= limit);
+      return value % length;
+    }
+
+    function wait(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function draw() {
+      if (drawing) return;
+      drawing = true;
+      pickBtn.disabled = true;
+      againBtn.disabled = true;
+      nameEl.classList.remove("winner");
+      nameEl.classList.add("spinning");
+      hintEl.textContent = "Drawing";
+
+      const winner = names[randomIndex(names.length)];
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const steps = reduceMotion ? 1 : 22;
+
+      for (let i = 0; i < steps; i += 1) {
+        nameEl.textContent = names[randomIndex(names.length)];
+        await wait(reduceMotion ? 0 : 55 + i * 12);
+      }
+
+      nameEl.textContent = winner;
+      nameEl.classList.remove("spinning");
+      nameEl.classList.add("winner");
+      hintEl.textContent = "Tonight's star";
+      pickBtn.hidden = true;
+      againBtn.hidden = false;
+      drawing = false;
+      pickBtn.disabled = false;
+      againBtn.disabled = false;
+    }
+
+    pickBtn.addEventListener("click", draw);
+    againBtn.addEventListener("click", draw);
+  </script>
+</body>
+</html>
